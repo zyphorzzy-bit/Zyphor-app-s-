@@ -1,23 +1,27 @@
 
 {
   "version": 3,
-  "guilds": {},
-  "tickets": {},
-  "feedbacks": {},
-  "warnings": {},
-  "products": {},
-  "purchases": {},
-  "aiHistory": {},
+  "owners": [
+    "1533306874513068093"
+  ],
   "status": {
     "enabled": true,
-    "interval": 15000,
-    "activities": [
-      "ZYPhor • /config",
-      "ZYPhor • Apps",
-      "ZYPhor • Tickets",
-      "ZYPhor • Inteligência Artificial",
-      "ZYPhor • Sistemas",
-      "ZYPhor • Ao Vivo"
-    ]
-  }
+    "name": "Zyphor App's",
+    "type": "STREAMING",
+    "url": "https://www.twitch.tv/discord"
+  },
+  "statistics": {
+    "commands": 0,
+    "ticketsCreated": 0,
+    "ticketsClosed": 0,
+    "messagesProcessed": 0,
+    "membersJoined": 0
+  },
+  "settings": {
+    "language": "pt-BR",
+    "prefix": "z!",
+    "aiProvider": "groq",
+    "aiModel": "openai/gpt-oss-120b"
+  },
+  "servers": {}
 }
