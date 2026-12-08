@@ -1,27 +1,57 @@
 
 {
-  "version": 3,
+  "version": 4,
   "owners": [
-    "1533306874513068093"
+    "1533306874513068093",
+    "15412397680109813711"
   ],
   "status": {
     "enabled": true,
-    "name": "Zyphor App's",
+    "automatic": true,
+    "interval": 15000,
+    "currentIndex": 0,
+    "fixedText": "ZYPhor • Sistemas",
     "type": "STREAMING",
-    "url": "https://www.twitch.tv/discord"
-  },
-  "statistics": {
-    "commands": 0,
-    "ticketsCreated": 0,
-    "ticketsClosed": 0,
-    "messagesProcessed": 0,
-    "membersJoined": 0
+    "url": "https://www.twitch.tv/discord",
+    "activities": [
+      "/config • ZYPhor",
+      "Central de Atendimento",
+      "Proteção de Servidores",
+      "Sistemas Inteligentes",
+      "ZYPhor • Comunidade",
+      "ZYPhor • Tecnologia"
+    ]
   },
   "settings": {
-    "language": "pt-BR",
     "prefix": "z!",
     "aiProvider": "groq",
-    "aiModel": "openai/gpt-oss-120b"
+    "aiModel": "openai/gpt-oss-120b",
+    "language": "pt-BR",
+    "supportInvite": "https://discord.gg/ABUc7zh2AG",
+    "supportMessage": "** ● Support: https://discord.gg/ABUc7zh2AG **\n\nCaso acredite que isso seja um erro, entre em contato com nossa equipe de suporte para receber ajuda."
   },
-  "servers": {}
+  "stats": {
+    "commands": 0,
+    "tickets": 0,
+    "messages": 0,
+    "warnings": 0,
+    "instagramPosts": 0
+  },
+  "servers": {},
+  "keys": {},
+  "instagram": {
+    "posts": {},
+    "likes": {},
+    "comments": {},
+    "profiles": {}
+  },
+  "companion": {
+    "histories": {},
+    "sessions": {},
+    "cooldowns": {},
+    "welcomeMessages": {}
+  },
+  "aiHistory": {},
+  "emojis": {},
+  "logs": {}
 }
