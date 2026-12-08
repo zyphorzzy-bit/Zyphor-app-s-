@@ -1,55 +1,17 @@
 
 {
-  "version": 4,
-  "owners": [
-    "1533306874513068093"
-  ],
-  "status": {
-    "enabled": true,
-    "interval": 15000,
-    "type": "STREAMING",
-    "url": "https://www.twitch.tv/discord",
-    "activities": [
-      "/config • ZYPhor",
-      "Central de Atendimento",
-      "Proteção de Servidores",
-      "Sistemas Inteligentes",
-      "ZYPhor • Comunidade",
-      "ZYPhor • Tecnologia"
-    ]
+  "name": "zyphor-bot",
+  "version": "1.0.0",
+  "description": "ZYPhor Bot - Intelligence, Security and Community",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
   },
-  "settings": {
-    "prefix": "z!",
-    "aiEnabled": true,
-    "provider": "groq",
-    "model": "openai/gpt-oss-120b"
+  "engines": {
+    "node": ">=20.18.0"
   },
-  "stats": {
-    "tickets": 0,
-    "warnings": 0,
-    "commands": 0,
-    "messages": 0,
-    "members": 0
-  },
-  "servers": {},
-  "warnings": {},
-  "aiHistory": {},
-  "instagram": {},
-  "companion": {},
-  "keys": {},
-  "logs": [],
-  "emojis": {
-    "config": "<:config:1552010601688080457>",
-    "ticket": "🎫",
-    "suporte": "<:suporte:1552007807535153262>",
-    "atender": "<:posse:1552007807535153262>",
-    "fechar": "<:lixo:1552009637170253894>",
-    "instagram": "<:instagram:1552009638487138427>",
-    "curtir": "<:curtir:1552007813709172766>",
-    "comentario": "<:comentario:1552009642081788016>",
-    "link": "<:link:1552009621999452160>",
-    "perfil": "<:perfil:1552007807535153262>",
-    "alerta": "<:alerta:1552010624513482823>",
-    "sucesso": "<:sucesso:1552010611393700011>"
+  "dependencies": {
+    "discord.js": "14.25.1",
+    "groq-sdk": "^0.33.0"
   }
 }
