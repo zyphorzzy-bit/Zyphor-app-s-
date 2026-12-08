@@ -5207,10 +5207,11 @@ async function createModerationReasonModal(targetId, action) {
 // ==========================================
 // FINAL DA PARTE 10/12
 // ==========================================
- // ==========================================
- // ZYPHOR BOT — PARTE 11/12
- // COMANDOS • EVENTOS • INTERAÇÕES
- // ==========================================
+ 
+// ==========================================
+// ZYPHOR BOT — PARTE 11/12
+// COMANDOS • EVENTOS • INTERAÇÕES
+// ==========================================
 
 const COMMAND_PREFIX = PREFIX;
 
@@ -5340,7 +5341,7 @@ async function handleSlashCommand(interaction) {
     if (!interaction.guild) {
       return interaction.reply({
         content: 'Este comando só funciona dentro de um servidor.',
-        ephemeral: true
+        flags: MessageFlags.Ephemeral
       });
     }
 
@@ -5351,7 +5352,7 @@ async function handleSlashCommand(interaction) {
     if (!interaction.guild) {
       return interaction.reply({
         content: 'Este comando só funciona em servidores.',
-        ephemeral: true
+        flags: MessageFlags.Ephemeral
       });
     }
 
@@ -5363,7 +5364,7 @@ async function handleSlashCommand(interaction) {
     ) {
       return interaction.reply({
         content: 'Você não possui permissão para abrir a moderação.',
-        ephemeral: true
+        flags: MessageFlags.Ephemeral
       });
     }
 
@@ -5383,8 +5384,7 @@ async function handleSlashCommand(interaction) {
 
     return interaction.reply({
       components: [container],
-      flags: MessageFlags.IsComponentsV2,
-      ephemeral: true
+      flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral
     });
   }
 
@@ -5392,7 +5392,7 @@ async function handleSlashCommand(interaction) {
     if (!interaction.guild) {
       return interaction.reply({
         content: 'Este comando só funciona em servidores.',
-        ephemeral: true
+        flags: MessageFlags.Ephemeral
       });
     }
 
@@ -5402,8 +5402,7 @@ async function handleSlashCommand(interaction) {
   if (command === 'ajuda') {
     return interaction.reply({
       components: [createHelpContainer()],
-      flags: MessageFlags.IsComponentsV2,
-      ephemeral: true
+      flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral
     });
   }
 
@@ -5415,7 +5414,7 @@ async function handleSlashCommand(interaction) {
     if (!target) {
       return interaction.reply({
         content: 'Não encontrei esse membro no servidor.',
-        ephemeral: true
+        flags: MessageFlags.Ephemeral
       });
     }
 
@@ -5434,7 +5433,7 @@ async function handleSlashCommand(interaction) {
     if (!target) {
       return interaction.reply({
         content: 'Não encontrei esse membro.',
-        ephemeral: true
+        flags: MessageFlags.Ephemeral
       });
     }
 
@@ -5459,7 +5458,7 @@ async function handleSlashCommand(interaction) {
     if (!target) {
       return interaction.reply({
         content: 'Não encontrei esse membro.',
-        ephemeral: true
+        flags: MessageFlags.Ephemeral
       });
     }
 
@@ -5478,7 +5477,6 @@ async function handleSlashCommand(interaction) {
 async function handleButtonInteraction(interaction) {
   const id = interaction.customId;
 
-  // COMPANION
   if (id === 'zyphor_companion_start') {
     return handleCompanionStartButton(interaction);
   }
@@ -5498,26 +5496,27 @@ async function handleButtonInteraction(interaction) {
     );
   }
 
-  // TICKETS
   if (id.startsWith('ticket_open_')) {
-    const buttonId = id.replace('ticket_open_', '');
-
-    return createTicket(interaction, buttonId);
+    return createTicket(
+      interaction,
+      id.replace('ticket_open_', '')
+    );
   }
 
   if (id.startsWith('ticket_attend_')) {
-    const channelId = id.replace('ticket_attend_', '');
-
-    return handleTicketAttend(interaction, channelId);
+    return handleTicketAttend(
+      interaction,
+      id.replace('ticket_attend_', '')
+    );
   }
 
   if (id.startsWith('ticket_close_')) {
-    const channelId = id.replace('ticket_close_', '');
-
-    return handleTicketClose(interaction, channelId);
+    return handleTicketClose(
+      interaction,
+      id.replace('ticket_close_', '')
+    );
   }
 
-  // INSTAGRAM
   if (id.startsWith('instagram_like_')) {
     return handleInstagramLike(interaction);
   }
@@ -5538,7 +5537,6 @@ async function handleButtonInteraction(interaction) {
     return handleInstagramDelete(interaction);
   }
 
-  // CONFIGURAÇÃO
   if (id === 'zyphor_config_back') {
     return handleConfigBack(interaction);
   }
@@ -5550,7 +5548,6 @@ async function handleButtonInteraction(interaction) {
     );
   }
 
-  // PAINEL DO PROPRIETÁRIO
   if (id === 'zyphor_owner_back') {
     return handleOwnerBack(interaction);
   }
@@ -5578,7 +5575,6 @@ async function handleButtonInteraction(interaction) {
     return handleOwnerLeaveConfirm(interaction);
   }
 
-  // FREE FIRE
   if (id.startsWith('freefire_')) {
     return handleFreeFireMenu(interaction);
   }
@@ -5587,7 +5583,6 @@ async function handleButtonInteraction(interaction) {
     return handleFreeFireFinish(interaction);
   }
 
-  // LIMPEZA CL
   if (id.startsWith('cleanup_')) {
     return handleCleanupMode(interaction);
   }
@@ -5667,7 +5662,7 @@ async function handleModalInteraction(interaction) {
     if (!target) {
       return interaction.reply({
         content: 'Membro não encontrado.',
-        ephemeral: true
+        flags: MessageFlags.Ephemeral
       });
     }
 
@@ -5694,10 +5689,12 @@ async function handleInteraction(interaction) {
       return await handleButtonInteraction(interaction);
     }
 
-    if (interaction.isStringSelectMenu() ||
-        interaction.isChannelSelectMenu() ||
-        interaction.isRoleSelectMenu() ||
-        interaction.isUserSelectMenu()) {
+    if (
+      interaction.isStringSelectMenu() ||
+      interaction.isChannelSelectMenu() ||
+      interaction.isRoleSelectMenu() ||
+      interaction.isUserSelectMenu()
+    ) {
       return await handleSelectInteraction(interaction);
     }
 
@@ -5709,8 +5706,10 @@ async function handleInteraction(interaction) {
     console.error('[INTERACTION ERROR]', error);
 
     const response = {
-      content: getErrorMessage('Ocorreu um erro ao executar esta interação.'),
-      ephemeral: true
+      content: getErrorMessage(
+        'Ocorreu um erro ao executar esta interação.'
+      ),
+      flags: MessageFlags.Ephemeral
     };
 
     if (interaction.deferred || interaction.replied) {
@@ -5723,7 +5722,6 @@ async function handleInteraction(interaction) {
 
 async function handlePrefixCommand(message) {
   if (!message.guild || message.author.bot) return;
-
   if (!message.content.startsWith(COMMAND_PREFIX)) return;
 
   const args = message.content
@@ -5769,7 +5767,6 @@ async function handleIncomingMessage(message) {
   if (message.guild) {
     const config = getGuildConfig(message.guild.id);
 
-    // Canal de upload do Instagram
     if (
       config.instagram?.enabled &&
       config.instagram?.channelId &&
@@ -5784,15 +5781,11 @@ async function handleIncomingMessage(message) {
       return;
     }
 
-    // Segurança automática
     const blocked = await handleSecurityMessage(message);
-
     if (blocked) return;
 
-    // Comandos por prefixo
     await handlePrefixCommand(message);
 
-    // IA principal
     if (
       config.ai?.enabled &&
       config.ai?.channelId &&
@@ -5811,7 +5804,6 @@ async function handleIncomingMessage(message) {
     return;
   }
 
-  // Companion em DM
   await handleCompanionDM(message);
 }
 
@@ -5825,7 +5817,9 @@ client.on('messageCreate', async message => {
 
     if (message.channel?.isTextBased()) {
       await message.reply({
-        content: getErrorMessage('Não consegui processar esta mensagem.')
+        content: getErrorMessage(
+          'Não consegui processar esta mensagem.'
+        )
       }).catch(() => null);
     }
   }
@@ -5841,7 +5835,7 @@ client.on('guildMemberAdd', async member => {
 });
 
 // ==========================================
-// FINAL DA PARTE 11/12
+// FIM DA PARTE 11/12
 // ==========================================
 // ==========================================
 // ZYPHOR BOT — PARTE 12/12
@@ -5938,10 +5932,6 @@ function startZyphorStatusRotation() {
   }, interval);
 }
 
-// ==========================================
-// INICIALIZAÇÃO
-// ==========================================
-
 async function initializeZyphor() {
   console.log('================================');
   console.log('       ZYPHOR BOT ONLINE');
@@ -5967,7 +5957,6 @@ async function initializeZyphor() {
   saveData();
 }
 
-// Discord.js: evento atualizado
 client.once('clientReady', async () => {
   try {
     await initializeZyphor();
@@ -5975,10 +5964,6 @@ client.once('clientReady', async () => {
     console.error('[INITIALIZATION ERROR]', error);
   }
 });
-
-// ==========================================
-// VERIFICAÇÃO DAS VARIÁVEIS
-// ==========================================
 
 function validateZyphorEnvironment() {
   const missing = [];
@@ -6005,10 +5990,6 @@ function validateZyphorEnvironment() {
   return true;
 }
 
-// ==========================================
-// TRATAMENTO DE ERROS
-// ==========================================
-
 process.on('unhandledRejection', error => {
   console.error('[UNHANDLED REJECTION]', error);
 });
@@ -6016,10 +5997,6 @@ process.on('unhandledRejection', error => {
 process.on('uncaughtException', error => {
   console.error('[UNCAUGHT EXCEPTION]', error);
 });
-
-// ==========================================
-// INICIAR BOT
-// ==========================================
 
 if (validateZyphorEnvironment()) {
   client.login(DISCORD_TOKEN).catch(error => {
