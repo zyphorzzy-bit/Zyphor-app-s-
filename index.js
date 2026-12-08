@@ -5025,25 +5025,30 @@ async function handleWarningsCommand(interaction) {
 // ==========================================
 // FINAL DA PARTE 10
 // ==========================================
-
-console.log('[ZYPhor] Comandos e status preparados.');
 // ==========================================
 // PARTE 11 — INTEGRAÇÃO PRINCIPAL
+// ZYPhor Bot 4.0.0
 // ==========================================
 
 // ==========================================
-// RESPOSTA SEGURA PARA INTERAÇÕES
+// TRATAMENTO DE ERROS DE INTERAÇÃO
 // ==========================================
 
 async function safeInteractionError(interaction, error) {
   console.error('[INTERACTION ERROR]', error);
 
-  const message = getErrorMessage(
-    'Ocorreu um erro ao executar esta ação.'
-  );
+  const message =
+    'Ocorreu um erro ao executar esta ação.\n' +
+    getSupportMessage();
 
   try {
-    if (interaction.replied || interaction.deferred) {
+    if (interaction.deferred) {
+      await interaction.editReply({
+        content: message,
+        components: [],
+        embeds: []
+      });
+    } else if (interaction.replied) {
       await interaction.followUp({
         content: message,
         flags: MessageFlags.Ephemeral
@@ -5055,20 +5060,27 @@ async function safeInteractionError(interaction, error) {
       });
     }
   } catch (replyError) {
-    console.error('[INTERACTION ERROR REPLY]', replyError);
+    console.error('[INTERACTION REPLY ERROR]', replyError);
   }
 }
 
 // ==========================================
-// COMANDOS DE IA
+// COMANDO /IA
 // ==========================================
 
 async function handleSlashAI(interaction) {
-  const question = interaction.options.getString('mensagem');
+  const question = interaction.options.getString('pergunta');
+
+  if (!question) {
+    return interaction.reply({
+      content: 'Digite uma pergunta para a IA.',
+      flags: MessageFlags.Ephemeral
+    });
+  }
 
   if (!groq) {
     return interaction.reply({
-      content: 'A IA não está configurada. Verifique GROQ_API_KEY na hospedagem.',
+      content: 'A IA está indisponível. Verifique a GROQ_API_KEY.',
       flags: MessageFlags.Ephemeral
     });
   }
@@ -5087,88 +5099,17 @@ async function handleSlashAI(interaction) {
       components: [createAIContainer(answer)]
     });
   } catch (error) {
-    console.error('[SLASH AI]', error);
-
     await interaction.editReply({
-      content: 'Não consegui responder agora. Tente novamente.'
+      content: getErrorMessage(error)
     });
   }
 }
 
 // ==========================================
-// COMANDO /INSTAGRAM
-// ==========================================
-
-async function handleInstagramCommand(interaction) {
-  const config = getGuildConfig(interaction.guild.id);
-
-  return interaction.reply({
-    flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
-    components: [
-      createInstagramProfilePanel(
-        interaction.user.id,
-        interaction.guild.id
-      )
-    ]
-  });
-}
-
-// ==========================================
-// COMANDO /FREEFIRE
-// ==========================================
-
-async function handleFreeFireCommand(interaction) {
-  const config = getFreeFireConfig(interaction.guild.id);
-
-  if (!config.enabled) {
-    return interaction.reply({
-      content: 'O sistema Free Fire está desativado neste servidor.',
-      flags: MessageFlags.Ephemeral
-    });
-  }
-
-  return interaction.reply({
-    flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
-    components: [createFreeFirePanel(interaction.guild.id)]
-  });
-}
-
-// ==========================================
-// COMANDO /COMPANION
-// ==========================================
-
-async function handleCompanionCommand(interaction) {
-  return interaction.reply({
-    flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
-    components: [createCompanionPanel(interaction.user.id)]
-  });
-}
-
-// ==========================================
-// COMANDO /MODERACAO
-// ==========================================
-
-async function handleModerationCommand(interaction) {
-  if (!canModerate(interaction.member, interaction.user.id)) {
-    return interaction.reply({
-      content: 'Você não tem permissão para abrir o painel.',
-      flags: MessageFlags.Ephemeral
-    });
-  }
-
-  return interaction.reply({
-    flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
-    components: [createModerationPanel(interaction.guild)]
-  });
-}
-
-// ==========================================
-// ROTEADOR DE SLASH COMMANDS
+// COMANDOS SLASH
 // ==========================================
 
 async function handleSlashCommand(interaction) {
-  if (!interaction.isChatInputCommand()) return;
-
   const command = interaction.commandName;
 
   switch (command) {
@@ -5179,56 +5120,84 @@ async function handleSlashCommand(interaction) {
       return handleSlashAI(interaction);
 
     case 'avisar': {
-      const targetUser = interaction.options.getUser('membro');
-      const target = await interaction.guild.members.fetch(
-        targetUser.id
-      ).catch(() => null);
+      const target = interaction.options.getUser('usuario');
+      const reason =
+        interaction.options.getString('motivo') || 'Não informado';
 
       if (!target) {
         return interaction.reply({
-          content: 'Membro não encontrado.',
+          content: 'Informe um usuário.',
           flags: MessageFlags.Ephemeral
         });
       }
 
-      return warnMember(
-        interaction,
-        target,
-        interaction.options.getString('motivo')
-      );
+      if (!canModerate(interaction.member, interaction.user.id)) {
+        return interaction.reply({
+          content: 'Você não tem permissão para advertir membros.',
+          flags: MessageFlags.Ephemeral
+        });
+      }
+
+      const member = await interaction.guild.members
+        .fetch(target.id)
+        .catch(() => null);
+
+      if (!member) {
+        return interaction.reply({
+          content: 'Não encontrei esse membro no servidor.',
+          flags: MessageFlags.Ephemeral
+        });
+      }
+
+      await warnMember(interaction.guild.id, target.id, {
+        moderatorId: interaction.user.id,
+        reason,
+        date: Date.now()
+      });
+
+      return interaction.reply({
+        content: `Advertência registrada para ${target.tag}.`,
+        flags: MessageFlags.Ephemeral
+      });
     }
 
     case 'avisos':
       return handleWarningsCommand(interaction);
 
     case 'timeout': {
-      const targetUser = interaction.options.getUser('membro');
-      const target = await interaction.guild.members.fetch(
-        targetUser.id
-      ).catch(() => null);
+      const target = interaction.options.getMember('usuario');
+      const duration = interaction.options.getInteger('minutos');
+      const reason =
+        interaction.options.getString('motivo') || 'Não informado';
 
-      if (!target) {
+      if (!canModerate(interaction.member, interaction.user.id)) {
         return interaction.reply({
-          content: 'Membro não encontrado.',
+          content: 'Você não tem permissão para isso.',
           flags: MessageFlags.Ephemeral
         });
       }
 
-      const minutes = interaction.options.getInteger('minutos');
+      if (!target || !duration || duration < 1 || duration > 10080) {
+        return interaction.reply({
+          content: 'Informe um membro e uma duração entre 1 e 10080 minutos.',
+          flags: MessageFlags.Ephemeral
+        });
+      }
 
-      return moderateMember(
-        interaction,
-        target,
-        minutes * 60000,
-        interaction.options.getString('motivo')
-      );
+      return moderateMember(interaction, target, duration, reason);
     }
 
     case 'kick': {
-      const targetUser = interaction.options.getUser('membro');
-      const target = await interaction.guild.members.fetch(
-        targetUser.id
-      ).catch(() => null);
+      const target = interaction.options.getMember('usuario');
+      const reason =
+        interaction.options.getString('motivo') || 'Não informado';
+
+      if (!canModerate(interaction.member, interaction.user.id)) {
+        return interaction.reply({
+          content: 'Você não tem permissão para isso.',
+          flags: MessageFlags.Ephemeral
+        });
+      }
 
       if (!target) {
         return interaction.reply({
@@ -5237,54 +5206,75 @@ async function handleSlashCommand(interaction) {
         });
       }
 
-      return kickMember(
-        interaction,
-        target,
-        interaction.options.getString('motivo')
-      );
+      return kickMember(interaction, target, reason);
     }
 
     case 'ban': {
-      const targetUser = interaction.options.getUser('membro');
-      const target = await interaction.guild.members.fetch(
-        targetUser.id
-      ).catch(() => null);
+      const target = interaction.options.getUser('usuario');
+      const reason =
+        interaction.options.getString('motivo') || 'Não informado';
 
-      if (!target) {
+      if (!canModerate(interaction.member, interaction.user.id)) {
         return interaction.reply({
-          content: 'Membro não encontrado.',
+          content: 'Você não tem permissão para isso.',
           flags: MessageFlags.Ephemeral
         });
       }
 
-      return banMember(
-        interaction,
-        target,
-        interaction.options.getString('motivo')
-      );
+      if (!target) {
+        return interaction.reply({
+          content: 'Informe um usuário.',
+          flags: MessageFlags.Ephemeral
+        });
+      }
+
+      return banMember(interaction, target, reason);
     }
 
     case 'ticket':
       return createTicket(interaction);
 
-    case 'instagram':
-      return handleInstagramCommand(interaction);
+    case 'instagram': {
+      const config = ensureGuildStructure(interaction.guild.id);
+
+      return interaction.reply({
+        flags: MessageFlags.IsComponentsV2,
+        components: [createInstagramConfigPanel(config)],
+        allowedMentions: { parse: [] }
+      });
+    }
 
     case 'freefire':
-      return handleFreeFireCommand(interaction);
+      return interaction.reply({
+        flags: MessageFlags.IsComponentsV2,
+        components: [
+          createFreeFirePanel(interaction.guild.id)
+        ]
+      });
 
     case 'companion':
-      return handleCompanionCommand(interaction);
+      return interaction.reply({
+        flags: MessageFlags.IsComponentsV2,
+        components: [createCompanionPanel()],
+        allowedMentions: { parse: [] }
+      });
 
     case 'anuncio':
-      return publishAnnouncement(
-        interaction,
-        interaction.options.getString('titulo'),
-        interaction.options.getString('mensagem')
-      );
+      return interaction.showModal(createAnnouncementModal());
 
     case 'moderacao':
-      return handleModerationCommand(interaction);
+      if (!canModerate(interaction.member, interaction.user.id)) {
+        return interaction.reply({
+          content: 'Você não tem permissão para abrir este painel.',
+          flags: MessageFlags.Ephemeral
+        });
+      }
+
+      return interaction.reply({
+        flags: MessageFlags.IsComponentsV2,
+        components: [createModerationPanel()],
+        allowedMentions: { parse: [] }
+      });
 
     case 'status':
       return handleStatusCommand(interaction);
@@ -5298,167 +5288,182 @@ async function handleSlashCommand(interaction) {
 }
 
 // ==========================================
-// ROTEADOR DE BOTÕES
+// BOTÕES
 // ==========================================
 
 async function handleButtonInteraction(interaction) {
-  const customId = interaction.customId;
+  const id = interaction.customId;
 
-  // TICKETS
-  if (customId === 'ticket_open') {
+  // Tickets
+  if (id === 'ticket_open' || id === 'ticket_support') {
     return createTicket(interaction);
   }
 
-  if (customId.startsWith('ticket_attend:')) {
-    return handleTicketAttend(
-      interaction,
-      customId.split(':')[1]
-    );
+  if (id.startsWith('ticket_attend:')) {
+    return handleTicketAttend(interaction);
   }
 
-  if (customId.startsWith('ticket_close:')) {
-    return handleTicketClose(
-      interaction,
-      customId.split(':')[1]
-    );
+  if (id.startsWith('ticket_close:')) {
+    return handleTicketClose(interaction);
   }
 
-  if (customId.startsWith('ticket_ai:')) {
+  if (id.startsWith('ticket_ai:')) {
     return handleTicketAI(interaction);
   }
 
-  // INSTAGRAM
-  if (customId.startsWith('insta_like:')) {
-    return handleInstagramLike(
-      interaction,
-      customId.split(':')[1]
+  // Instagram
+  if (id.startsWith('insta_like:')) {
+    return handleInstagramLike(interaction);
+  }
+
+  if (id.startsWith('insta_likers:')) {
+    return handleInstagramLikers(interaction);
+  }
+
+  if (id.startsWith('insta_comments:')) {
+    const postId = id.split(':')[1];
+
+    const modal = new ModalBuilder()
+      .setCustomId(`insta_comment:${postId}`)
+      .setTitle('Comentar publicação');
+
+    const input = new TextInputBuilder()
+      .setCustomId('comment')
+      .setLabel('Seu comentário')
+      .setStyle(TextInputStyle.Paragraph)
+      .setMaxLength(1000)
+      .setRequired(true);
+
+    modal.addComponents(
+      new ActionRowBuilder().addComponents(input)
     );
+
+    return interaction.showModal(modal);
   }
 
-  if (customId.startsWith('insta_comments:')) {
-    return handleInstagramComments(
-      interaction,
-      customId.split(':')[1]
-    );
+  if (id.startsWith('insta_share:')) {
+    return handleInstagramShare(interaction);
   }
 
-  if (customId.startsWith('insta_likers:')) {
-    return handleInstagramLikers(
-      interaction,
-      customId.split(':')[1]
-    );
+  if (id.startsWith('insta_delete:')) {
+    return handleInstagramDelete(interaction);
   }
 
-  if (customId.startsWith('insta_share:')) {
-    return handleInstagramShare(
-      interaction,
-      customId.split(':')[1]
-    );
+  // Free Fire
+  if (id === 'freefire_register') {
+    return interaction.showModal(createFreeFireRegisterModal());
   }
 
-  if (customId.startsWith('insta_delete:')) {
-    return handleInstagramDelete(
-      interaction,
-      customId.split(':')[1]
-    );
+  if (id === 'freefire_ranking') {
+    return interaction.reply({
+      flags: MessageFlags.IsComponentsV2,
+      components: [
+        createFreeFireRankingPanel(interaction.guild.id)
+      ],
+      flags: MessageFlags.Ephemeral
+    });
   }
 
-  // FREE FIRE
-  if (customId === 'ff_register') {
-    return interaction.showModal(
-      createFreeFireRegisterModal()
-    );
-  }
-
-  if (customId === 'ff_profile') {
-    return handleFreeFireProfile(interaction);
-  }
-
-  if (customId === 'ff_ranking') {
-    return handleFreeFireRanking(interaction);
-  }
-
-  // COMPANION
-  if (customId === 'companion_start') {
+  // Companion
+  if (id === 'companion_start') {
     return handleCompanionStart(interaction);
   }
 
-  if (customId === 'companion_end') {
+  if (id === 'companion_end') {
     return handleCompanionEnd(interaction);
   }
 
-  // BOAS-VINDAS
-  if (customId === 'welcome_toggle') {
-    if (!validateConfigPermission(interaction)) {
-      return interaction.reply({
-        content: 'Você não tem permissão.',
-        flags: MessageFlags.Ephemeral
-      });
-    }
+  // Configuração
+  if (id.startsWith('config_category:')) {
+    const category = id.split(':')[1];
+    return handleConfigCategory(interaction, category);
+  }
 
-    const config = getWelcomeConfig(interaction.guild.id);
-    config.enabled = !config.enabled;
+  if (id === 'config_back') {
+    return interaction.update({
+      flags: MessageFlags.IsComponentsV2,
+      components: [
+        createGuildConfigPanel(
+          interaction.guild,
+          ensureGuildStructure(interaction.guild.id)
+        )
+      ]
+    });
+  }
+
+  if (id === 'ticket_config_publish') {
+    return publishTicketPanel(interaction);
+  }
+
+  if (id === 'ticket_config_back') {
+    return interaction.update({
+      flags: MessageFlags.IsComponentsV2,
+      components: [
+        createGuildConfigPanel(
+          interaction.guild,
+          ensureGuildStructure(interaction.guild.id)
+        )
+      ]
+    });
+  }
+
+  // Segurança
+  if (id.startsWith('security_toggle:')) {
+    return handleSecurityConfig(interaction);
+  }
+
+  // Boas-vindas
+  if (id === 'welcome_toggle') {
+    const config = ensureGuildStructure(interaction.guild.id);
+
+    config.welcome.enabled = !config.welcome.enabled;
     saveData();
 
     return interaction.update({
       flags: MessageFlags.IsComponentsV2,
-      components: [createWelcomePanel(getGuildConfig(interaction.guild.id))]
+      components: [createWelcomePanel(config)]
     });
   }
 
-  if (customId === 'goodbye_toggle') {
-    if (!validateConfigPermission(interaction)) {
-      return interaction.reply({
-        content: 'Você não tem permissão.',
-        flags: MessageFlags.Ephemeral
-      });
-    }
+  if (id === 'welcome_message') {
+    return interaction.showModal(createWelcomeMessageModal());
+  }
 
-    const config = getWelcomeConfig(interaction.guild.id);
-    config.goodbyeEnabled = !config.goodbyeEnabled;
+  // Anúncios
+  if (id === 'announcement_toggle') {
+    const config = ensureGuildStructure(interaction.guild.id);
+
+    config.announcements.enabled = !config.announcements.enabled;
     saveData();
 
     return interaction.update({
       flags: MessageFlags.IsComponentsV2,
-      components: [createWelcomePanel(getGuildConfig(interaction.guild.id))]
+      components: [createAnnouncementPanel(config)]
     });
   }
 
-  // ANÚNCIOS
-  if (customId === 'announcement_create') {
-    if (!validateConfigPermission(interaction)) {
-      return interaction.reply({
-        content: 'Você não tem permissão.',
-        flags: MessageFlags.Ephemeral
-      });
-    }
-
+  if (id === 'announcement_create') {
     return interaction.showModal(createAnnouncementModal());
   }
 
-  if (customId === 'announcement_toggle') {
-    if (!validateConfigPermission(interaction)) {
-      return interaction.reply({
-        content: 'Você não tem permissão.',
-        flags: MessageFlags.Ephemeral
-      });
-    }
+  // Instagram configuração
+  if (id === 'instagram_toggle') {
+    const config = ensureGuildStructure(interaction.guild.id);
 
-    const config = getAnnouncementConfig(interaction.guild.id);
-    config.enabled = !config.enabled;
+    config.instagram.enabled = !config.instagram.enabled;
     saveData();
 
     return interaction.update({
       flags: MessageFlags.IsComponentsV2,
-      components: [createAnnouncementPanel(getGuildConfig(interaction.guild.id))]
+      components: [createInstagramConfigPanel(config)]
     });
   }
 
-  // STATUS DO PROPRIETÁRIO
-  if (customId === 'owner_status_add') {
+  // Status do proprietário
+  if (id === 'owner_status_edit') {
     if (!isMainOwner(interaction.user.id)) {
       return interaction.reply({
-        content: 'Acesso exclusivo do proprietário principal.',
+        content: 'Apenas o proprietário principal pode alterar o status.',
         flags: MessageFlags.Ephemeral
       });
     }
@@ -5466,94 +5471,95 @@ async function handleButtonInteraction(interaction) {
     return interaction.showModal(createStatusModal());
   }
 
-  if (customId === 'owner_status_reset') {
+  if (id === 'owner_status_reset') {
     return handleStatusReset(interaction);
   }
 
-  // CONFIGURAÇÃO DE SEGURANÇA
-  if (customId.startsWith('security_toggle:')) {
-    return handleSecurityConfig(
-      interaction,
-      customId.split(':')[1]
-    );
+  // Moderação
+  if (id === 'moderation_refresh') {
+    if (!canModerate(interaction.member, interaction.user.id)) {
+      return interaction.reply({
+        content: 'Você não tem permissão.',
+        flags: MessageFlags.Ephemeral
+      });
+    }
+
+    return interaction.update({
+      flags: MessageFlags.IsComponentsV2,
+      components: [createModerationPanel()]
+    });
   }
 
-  // CONFIGURAÇÃO DE TICKETS
-  if (customId.startsWith('ticket_config:')) {
-    return handleTicketConfigOption(
-      interaction,
-      customId.split(':')[1]
-    );
-  }
-
-  // CONFIGURAÇÃO GERAL
-  if (customId.startsWith('config_category:')) {
-    return handleConfigCategory(
-      interaction,
-      customId.split(':')[1]
-    );
-  }
+  return interaction.reply({
+    content: 'Este botão não possui uma ação registrada.',
+    flags: MessageFlags.Ephemeral
+  });
 }
 
 // ==========================================
-// ROTEADOR DE SELECT MENUS
+// MENUS DE SELEÇÃO
 // ==========================================
 
 async function handleSelectMenuInteraction(interaction) {
-  const customId = interaction.customId;
+  const id = interaction.customId;
 
-  if (customId === 'config_channels_select') {
+  if (id === 'config_channels_select') {
     return handleConfigChannelSelection(interaction);
   }
 
-  if (customId === 'config_roles_select') {
+  if (id === 'config_roles_select') {
     return handleConfigAdminRole(interaction);
   }
 
-  if (customId.startsWith('ticket_channel:')) {
-    return handleTicketChannelSelection(
-      interaction,
-      customId.split(':')[1]
-    );
+  if (id.startsWith('ticket_channel:')) {
+    return handleTicketChannelSelection(interaction);
   }
 
-  if (customId.startsWith('ticket_config_select:')) {
-    return handleTicketConfigOption(
-      interaction,
-      interaction.values[0]
-    );
+  if (id === 'ticket_config_option') {
+    return handleTicketConfigOption(interaction);
   }
+
+  if (id === 'security_config_option') {
+    return handleSecurityConfig(interaction);
+  }
+
+  return interaction.reply({
+    content: 'Menu não reconhecido.',
+    flags: MessageFlags.Ephemeral
+  });
 }
 
 // ==========================================
-// ROTEADOR DE MODAIS
+// MODAIS
 // ==========================================
 
 async function handleModalInteraction(interaction) {
-  const customId = interaction.customId;
+  const id = interaction.customId;
 
-  if (customId === 'ff_register_modal') {
+  if (id === 'freefire_register') {
     return handleFreeFireRegister(interaction);
   }
 
-  if (customId.startsWith('insta_comment_modal:')) {
-    return handleInstagramCommentSubmit(
-      interaction,
-      customId.split(':')[1]
-    );
+  if (id.startsWith('insta_comment:')) {
+    return handleInstagramComment(interaction);
   }
 
-  if (customId === 'welcome_message_modal') {
+  if (id === 'welcome_message_modal') {
     return handleWelcomeMessageSubmit(interaction);
   }
 
-  if (customId === 'announcement_modal') {
+  if (id === 'announcement_modal') {
     return handleAnnouncementSubmit(interaction);
   }
 
-  if (customId === 'owner_status_modal') {
+  if (id === 'owner_status_modal') {
     return handleStatusSubmit(interaction);
   }
+
+  return interaction.reply({
+    content: 'Formulário não reconhecido.',
+    flags: MessageFlags.Ephemeral
+  });
 }
 
 // ==========================================
@@ -5570,11 +5576,8 @@ client.on('interactionCreate', async interaction => {
       return await handleButtonInteraction(interaction);
     }
 
-    if (interaction.isStringSelectMenu()) {
-      return await handleSelectMenuInteraction(interaction);
-    }
-
     if (
+      interaction.isStringSelectMenu() ||
       interaction.isChannelSelectMenu() ||
       interaction.isRoleSelectMenu()
     ) {
@@ -5590,7 +5593,7 @@ client.on('interactionCreate', async interaction => {
 });
 
 // ==========================================
-// EVENTOS DE MEMBROS
+// ENTRADA E SAÍDA DE MEMBROS
 // ==========================================
 
 client.on('guildMemberAdd', async member => {
@@ -5598,7 +5601,7 @@ client.on('guildMemberAdd', async member => {
     await handleMemberJoin(member);
     await handleRaidDetection(member);
   } catch (error) {
-    console.error('[MEMBER JOIN]', error);
+    console.error('[MEMBER JOIN ERROR]', error);
   }
 });
 
@@ -5606,298 +5609,135 @@ client.on('guildMemberRemove', async member => {
   try {
     await handleMemberLeave(member);
   } catch (error) {
-    console.error('[MEMBER LEAVE]', error);
+    console.error('[MEMBER LEAVE ERROR]', error);
   }
 });
 
 // ==========================================
-// EVENTO DE MENSAGENS
+// MENSAGENS
 // ==========================================
 
 client.on('messageCreate', async message => {
   try {
     if (message.author.bot) return;
 
+    // Mensagens privadas: IA
     if (!message.guild) {
-      await handleAIPrivateMessage(message);
+      return handleAIPrivateMessage(message);
+    }
+
+    const config = ensureGuildStructure(message.guild.id);
+
+    // Segurança primeiro
+    await handleSecurityMessage(message);
+
+    if (message.deleted) return;
+
+    // IA nos tickets
+    await handleTicketAIMessage(message);
+
+    // Companion
+    if (message.deleted) return;
+    await handleCompanionMessage(message);
+
+    // Publicações Instagram
+    if (message.deleted) return;
+
+    if (
+      config.instagram.enabled &&
+      config.instagram.uploadChannelId === message.channel.id
+    ) {
+      await createInstagramPost(message);
       return;
     }
 
-    await handleSecurityMessage(message);
-
-    // Se a mensagem foi removida pela proteção, parar.
-    if (!message.guild.channels.cache.has(message.channel.id)) return;
-
-    await handleTicketAIMessage(message);
-    await handleCompanionMessage(message);
-    await createInstagramPost(message);
+    // Limpeza automática
+    if (message.deleted) return;
     await handleCleanupMessage(message);
 
-    if (!message.content.startsWith(PREFIX)) return;
-
-    const args = message.content
-      .slice(PREFIX.length)
-      .trim()
-      .split(/\s+/);
-
-    const command = args.shift()?.toLowerCase();
-
-    if (command === 'ban') {
+    // Comandos de prefixo
+    if (message.content.startsWith(`${PREFIX}ban `)) {
+      const args = message.content.slice(`${PREFIX}ban `.length).trim().split(/\s+/);
       return handlePrefixBan(message, args);
     }
 
-    if (command === 'ia') {
-      return handleAICommand(
-        message,
-        args.join(' ')
-      );
+    if (message.content.startsWith(`${PREFIX}ia`)) {
+      const args = message.content.slice(`${PREFIX}ia`.length).trim();
+      return handleAICommand(message, args);
     }
   } catch (error) {
-    console.error('[MESSAGE CREATE]', error);
+    console.error('[MESSAGE HANDLER ERROR]', error);
   }
 });
 
 // ==========================================
-// EVENTO READY
+// INICIALIZAÇÃO DOS COMANDOS
 // ==========================================
 
-client.once('ready', async () => {
-  console.log('================================');
-  console.log(`${BOT_NAME} ${VERSION}`);
-  console.log(`Conectado como ${client.user.tag}`);
-  console.log(`Servidores: ${client.guilds.cache.size}`);
-  console.log('================================');
+client.once('clientReady', async () => {
+  try {
+    console.log('================================');
+    console.log(`${BOT_NAME} ${VERSION}`);
+    console.log(`Conectado como ${client.user.tag}`);
+    console.log(`Servidores: ${client.guilds.cache.size}`);
+    console.log('================================');
 
-  await registerSlashCommands();
+    await registerSlashCommands();
+    startAutomaticStatus();
 
-  startAutomaticStatus();
+    console.log('[ZYPhor] Integração principal carregada.');
+  } catch (error) {
+    console.error('[ZYPhor READY ERROR]', error);
+  }
 });
-
-// ==========================================
-// FINAL DA PARTE 11
-// ==========================================
 
 console.log('[ZYPhor] Integração principal preparada.');
-// ==========================================
-// PARTE 12 — FINALIZAÇÃO E INICIALIZAÇÃO
-// ==========================================
 
 // ==========================================
-// COMPLETAR CONFIGURAÇÕES DOS SERVIDORES
+// FIM DA PARTE 11
+// ==========================================
+// ==========================================
+// PARTE 12 — FINALIZAÇÃO
+// ZYPhor Bot 4.0.0
 // ==========================================
 
-function ensureGuildStructure(guildId) {
-  const config = getGuildConfig(guildId);
-
-  if (!config.permissions) {
-    config.permissions = {
-      adminRoleId: null,
-      moderatorRoleId: null,
-      supportRoleId: null
-    };
-  }
-
-  if (!config.channels) {
-    config.channels = {
-      logs: null,
-      welcome: null,
-      announcements: null,
-      instagram: null
-    };
-  }
-
-  if (!config.tickets) {
-    config.tickets = {
-      enabled: false,
-      categoryId: null,
-      panelChannelId: null,
-      logChannelId: null,
-      supportRoleId: null,
-      oneTicketPerUser: true,
-      oneStaffPerTicket: true,
-      attendRequiresSupportRole: true,
-      closeRequiresSupportRole: true,
-      hideAttendButtonAfterClaim: true,
-      feedbackEnabled: true,
-      aiEnabled: true,
-      aiOnlyWhenRequested: true,
-      buttons: []
-    };
-  }
-
-  if (!config.security) {
-    config.security = {
-      enabled: false,
-      logChannelId: null,
-      antiSpam: true,
-      antiFlood: true,
-      antiInvite: false,
-      antiLinks: false,
-      antiRaid: false,
-      antiBadWords: false,
-      antiMassMention: true,
-      honeypot: {
-        enabled: false,
-        channelId: null
-      },
-      timeoutDuration: 604800000
-    };
-  }
-
-  if (!config.welcome) {
-    config.welcome = {
-      enabled: false,
-      channelId: null,
-      message: 'Bem-vindo(a), {user}!',
-      goodbyeEnabled: false,
-      goodbyeChannelId: null,
-      goodbyeMessage: '{username} saiu do servidor.',
-      autoRoleId: null
-    };
-  }
-
-  if (!config.announcements) {
-    config.announcements = {
-      enabled: true,
-      channelId: null,
-      lastAnnouncement: null
-    };
-  }
-
-  if (!config.instagram) {
-    config.instagram = {
-      enabled: false,
-      uploadChannelId: null,
-      feedChannelId: null
-    };
-  }
-
-  if (!config.freeFire) {
-    config.freeFire = {
-      enabled: false,
-      channelId: null,
-      registrationEnabled: true,
-      players: {},
-      teams: {}
-    };
-  }
-
-  if (!config.cleanup) {
-    config.cleanup = {
-      enabled: false,
-      channelId: null,
-      delay: 300000,
-      deleteBotMessages: false
-    };
-  }
-
-  return config;
-}
-
 // ==========================================
-// COMPLETAR DADOS GERAIS
+// GARANTIR ESTRUTURA DOS DADOS
 // ==========================================
 
-function ensureDataStructure() {
+function ensureRuntimeData() {
   if (!data.servers) data.servers = {};
   if (!data.warnings) data.warnings = {};
   if (!data.instagram) data.instagram = {};
   if (!data.aiHistory) data.aiHistory = {};
   if (!data.stats) data.stats = {};
-  if (!data.status) data.status = {};
+  if (!data.emojis) data.emojis = {};
+  if (!data.logs) data.logs = [];
 
-  if (!Array.isArray(data.status.activities)) {
-    data.status.activities = [...DEFAULT_STATUS_LIST];
-  }
-
-  if (!data.status.interval) {
-    data.status.interval = 15000;
-  }
-
-  // Somente o proprietário principal possui poderes globais.
+  // Somente o proprietário principal tem acesso global.
   data.owners = [MAIN_OWNER_ID];
 
-  for (const guildId of Object.keys(data.servers)) {
-    ensureGuildStructure(guildId);
+  for (const guild of client.guilds.cache.values()) {
+    ensureGuildStructure(guild.id);
   }
 
   saveData();
 }
 
 // ==========================================
-// CONFIGURAÇÃO — ROTEAMENTO DE CATEGORIAS
+// VALIDAR AMBIENTE
 // ==========================================
 
-async function handleConfigCategory(interaction, category) {
-  if (!validateConfigPermission(interaction)) {
-    return interaction.reply({
-      content: 'Você não tem permissão para configurar este servidor.',
-      flags: MessageFlags.Ephemeral
-    });
-  }
-
-  const config = ensureGuildStructure(interaction.guild.id);
-
-  const panels = {
-    tickets: () => createTicketConfigPanel(config),
-    security: () => createSecurityPanel(config),
-    welcome: () => createWelcomePanel(config),
-    announcements: () => createAnnouncementPanel(config),
-    instagram: () => createInstagramConfigPanel(config),
-    cleanup: () => createCleanupPanel(config),
-    freefire: () => createFreeFirePanel(interaction.guild.id)
-  };
-
-  if (category === 'channels') {
-    return interaction.update({
-      flags: MessageFlags.IsComponentsV2,
-      components: [createChannelConfigPanel()]
-    });
-  }
-
-  if (category === 'roles') {
-    return interaction.update({
-      flags: MessageFlags.IsComponentsV2,
-      components: [createRoleConfigPanel()]
-    });
-  }
-
-  if (panels[category]) {
-    return interaction.update({
-      flags: MessageFlags.IsComponentsV2,
-      components: [panels[category]()]
-    });
-  }
-
-  return interaction.reply({
-    content: 'Categoria de configuração não encontrada.',
-    flags: MessageFlags.Ephemeral
-  });
-}
-
-// ==========================================
-// VALIDAÇÃO DE VARIÁVEIS DA HOSPEDAGEM
-// ==========================================
-
-function validateEnvironment() {
-  const missing = [];
-
+function validateZYPhorEnvironment() {
   if (!DISCORD_TOKEN) {
-    missing.push('DISCORD_TOKEN');
+    console.error('[ZYPhor] DISCORD_TOKEN não configurado.');
+    return false;
   }
 
   if (!GROQ_API_KEY) {
     console.warn(
-      '[ZYPhor] GROQ_API_KEY não configurada. A IA ficará indisponível.'
+      '[ZYPhor] GROQ_API_KEY ausente. Os recursos de IA ficarão indisponíveis.'
     );
-  }
-
-  if (missing.length) {
-    console.error(
-      `[ZYPhor] Variáveis obrigatórias ausentes: ${missing.join(', ')}`
-    );
-
-    return false;
   }
 
   return true;
@@ -5907,46 +5747,46 @@ function validateEnvironment() {
 // VERIFICAR PERMISSÕES DO BOT
 // ==========================================
 
-async function checkBotPermissions() {
+async function verifyZYPhorPermissions() {
   for (const guild of client.guilds.cache.values()) {
-    const botMember = guild.members.me;
+    try {
+      const me = guild.members.me ||
+        await guild.members.fetchMe().catch(() => null);
 
-    if (!botMember) continue;
+      if (!me) continue;
 
-    const required = [
-      PermissionFlagsBits.ViewChannel,
-      PermissionFlagsBits.SendMessages,
-      PermissionFlagsBits.ReadMessageHistory,
-      PermissionFlagsBits.ManageChannels,
-      PermissionFlagsBits.ManageMessages,
-      PermissionFlagsBits.ModerateMembers,
-      PermissionFlagsBits.KickMembers,
-      PermissionFlagsBits.BanMembers
-    ];
+      const permissions = [
+        PermissionFlagsBits.ViewChannel,
+        PermissionFlagsBits.SendMessages,
+        PermissionFlagsBits.ReadMessageHistory
+      ];
 
-    const missing = required.filter(
-      permission => !botMember.permissions.has(permission)
-    );
-
-    if (missing.length) {
-      console.warn(
-        `[PERMISSIONS] ${guild.name}: algumas permissões estão ausentes.`
+      const missing = permissions.filter(
+        permission => !me.permissions.has(permission)
       );
+
+      if (missing.length) {
+        console.warn(
+          `[ZYPhor] Permissões ausentes no servidor: ${guild.name}`
+        );
+      }
+    } catch (error) {
+      console.error('[ZYPhor PERMISSIONS ERROR]', error);
     }
   }
 }
 
 // ==========================================
-// ATUALIZAR DADOS DOS SERVIDORES
+// SINCRONIZAR SERVIDORES
 // ==========================================
 
-async function synchronizeGuilds() {
+async function synchronizeZYPhorServers() {
   for (const guild of client.guilds.cache.values()) {
     try {
       ensureGuildStructure(guild.id);
     } catch (error) {
       console.error(
-        `[GUILD SYNC] Erro em ${guild.name}:`,
+        `[ZYPhor] Erro ao sincronizar ${guild.name}:`,
         error
       );
     }
@@ -5956,67 +5796,64 @@ async function synchronizeGuilds() {
 }
 
 // ==========================================
-// TRATAMENTO DE ERROS DO PROCESSO
+// EVENTO DE PRONTO
 // ==========================================
 
+client.once('clientReady', async () => {
+  try {
+    ensureRuntimeData();
+
+    await synchronizeZYPhorServers();
+    await verifyZYPhorPermissions();
+
+    console.log('[ZYPhor] Inicialização concluída.');
+    console.log(`[ZYPhor] Versão: ${VERSION}`);
+    console.log(`[ZYPhor] Proprietário: ${MAIN_OWNER_ID}`);
+    console.log(`[ZYPhor] Servidores conectados: ${client.guilds.cache.size}`);
+  } catch (error) {
+    console.error('[ZYPhor FINALIZATION ERROR]', error);
+  }
+});
+
+// ==========================================
+// ERROS GERAIS
+// ==========================================
+
+client.on('error', error => {
+  console.error('[ZYPhor CLIENT ERROR]', error);
+});
+
 process.on('unhandledRejection', error => {
-  console.error('[UNHANDLED REJECTION]', error);
+  console.error('[ZYPhor UNHANDLED REJECTION]', error);
 });
 
 process.on('uncaughtException', error => {
-  console.error('[UNCAUGHT EXCEPTION]', error);
-});
-
-process.on('warning', warning => {
-  console.warn('[NODE WARNING]', warning);
+  console.error('[ZYPhor UNCAUGHT EXCEPTION]', error);
 });
 
 // ==========================================
-// INICIALIZAÇÃO DO BOT
+// INICIAR BOT
 // ==========================================
 
-async function startZYPhor() {
-  if (!validateEnvironment()) {
+async function startZYPhorFinal() {
+  if (!validateZYPhorEnvironment()) {
     process.exitCode = 1;
     return;
   }
 
   try {
-    ensureDataStructure();
-
     console.log('[ZYPhor] Iniciando conexão com Discord...');
 
     await client.login(DISCORD_TOKEN);
   } catch (error) {
-    console.error('[ZYPhor START ERROR]', error);
+    console.error('[ZYPhor LOGIN ERROR]', error);
     process.exitCode = 1;
   }
 }
 
-// ==========================================
-// EVENTO READY COMPLEMENTAR
-// ==========================================
-
-client.on('ready', async () => {
-  try {
-    await synchronizeGuilds();
-    await checkBotPermissions();
-
-    console.log('[ZYPhor] Inicialização concluída.');
-    console.log(`[ZYPhor] Versão: ${VERSION}`);
-    console.log(`[ZYPhor] Proprietário principal: ${MAIN_OWNER_ID}`);
-    console.log(`[ZYPhor] Servidores: ${client.guilds.cache.size}`);
-  } catch (error) {
-    console.error('[ZYPhor READY ERROR]', error);
-  }
-});
+startZYPhorFinal();
 
 // ==========================================
-// INICIAR
-// ==========================================
-
-startZYPhor();
-
-// ==========================================
-// FIM DO INDEX.JS — ZYPhor 4.0.0
+// FIM DO INDEX.JS
+// ZYPhor Bot 4.0.0
 // ==========================================
