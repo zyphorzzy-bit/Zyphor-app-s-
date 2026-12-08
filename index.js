@@ -5883,7 +5883,6 @@ function updateZyphorPresence() {
       status: 'online',
       activities: []
     });
-
     return;
   }
 
@@ -5939,6 +5938,10 @@ function startZyphorStatusRotation() {
   }, interval);
 }
 
+// ==========================================
+// INICIALIZAÇÃO
+// ==========================================
+
 async function initializeZyphor() {
   console.log('================================');
   console.log('       ZYPHOR BOT ONLINE');
@@ -5948,7 +5951,10 @@ async function initializeZyphor() {
   console.log('Servidores:', client.guilds.cache.size);
   console.log('Versão:', VERSION);
   console.log('Prefixo:', PREFIX);
-  console.log('IA:', GROQ_API_KEY ? 'Configurada' : 'Sem API configurada');
+  console.log(
+    'IA:',
+    GROQ_API_KEY ? 'Configurada' : 'Sem API configurada'
+  );
   console.log('================================');
 
   try {
@@ -5958,11 +5964,11 @@ async function initializeZyphor() {
   }
 
   startZyphorStatusRotation();
-
   saveData();
 }
 
-client.once('ready', async () => {
+// Discord.js: evento atualizado
+client.once('clientReady', async () => {
   try {
     await initializeZyphor();
   } catch (error) {
@@ -5971,7 +5977,7 @@ client.once('ready', async () => {
 });
 
 // ==========================================
-// VERIFICAÇÃO DAS CONFIGURAÇÕES
+// VERIFICAÇÃO DAS VARIÁVEIS
 // ==========================================
 
 function validateZyphorEnvironment() {
@@ -5989,7 +5995,7 @@ function validateZyphorEnvironment() {
 
   if (missing.length > 0) {
     console.error(
-      '[ENVIRONMENT ERROR] Variáveis obrigatórias ausentes:',
+      '[ENVIRONMENT ERROR] Variáveis ausentes:',
       missing.join(', ')
     );
 
@@ -6000,7 +6006,7 @@ function validateZyphorEnvironment() {
 }
 
 // ==========================================
-// TRATAMENTO DE ERROS DO PROCESSO
+// TRATAMENTO DE ERROS
 // ==========================================
 
 process.on('unhandledRejection', error => {
@@ -6022,5 +6028,5 @@ if (validateZyphorEnvironment()) {
 }
 
 // ==========================================
-// FIM DO INDEX.JS — ZYPHOR BOT
+// FIM DO INDEX.JS — ZYPHOR BOT 4.0.0
 // ==========================================
